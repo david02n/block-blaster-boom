@@ -20,27 +20,31 @@ export interface BuildingLayout {
 
 export const CHINA_BUILDING: BuildingLayout = {
   name: 'China Pagoda',
+  // Ensure each row is properly supported by the row below it
   grid: [
-    [0,0,0,0,2,2,2,2,2,2,0,0,0,0],
-    [0,0,0,2,2,2,2,2,2,2,2,0,0,0],
-    [0,0,2,2,2,2,2,2,2,2,2,2,0,0],
-    [0,2,1,1,1,1,1,1,1,1,1,1,2,0],
-    [2,1,1,1,1,1,1,1,1,1,1,1,1,2],
-    [1,1,1,3,1,1,1,1,1,1,3,1,1,1],
-    [1,1,1,1,1,1,1,1,1,1,1,1,1,1],
-    [1,1,1,1,1,0,0,0,1,1,1,1,1,1],
-    [1,1,1,1,1,0,0,0,1,1,1,1,1,1],
-    [1,1,1,1,1,0,0,0,1,1,1,1,1,1],
-    [1,1,1,1,1,0,0,0,1,1,1,1,1,1],
-    [2,1,1,1,1,1,1,1,1,1,1,1,1,2]
+    // Top roof layers (narrow)
+    [0,0,0,0,2,2,2,2,2,0,0,0,0],
+    [0,0,0,2,2,2,2,2,2,2,0,0,0],
+    [0,0,2,2,2,2,2,2,2,2,2,0,0],
+    // Main structure (wider)
+    [0,2,1,1,1,1,1,1,1,1,1,2,0],
+    [2,1,1,1,1,1,1,1,1,1,1,1,2],
+    [1,1,1,1,1,1,1,1,1,1,1,1,1],
+    [1,1,1,1,1,1,1,1,1,1,1,1,1],
+    [1,1,1,1,1,1,1,1,1,1,1,1,1],
+    [1,1,1,1,1,1,1,1,1,1,1,1,1],
+    // Base (widest)
+    [1,1,1,1,1,1,1,1,1,1,1,1,1],
+    [1,1,1,1,1,1,1,1,1,1,1,1,1],
+    [1,1,1,1,1,1,1,1,1,1,1,1,1]
   ],
   objects: [
     {
       type: 'character',
-      x: 5, // column in grid
-      y: 7, // row in grid
-      w: 3, // width in grid units
-      h: 4, // height in grid units
+      x: 5,  // Center of the building
+      y: 7,  // Positioned on the ground floor
+      w: 3,  // Width in grid units
+      h: 4,  // Height in grid units (100px)
       texture: '/lovable-uploads/chyna_exporter.png'
     }
   ],
@@ -48,6 +52,6 @@ export const CHINA_BUILDING: BuildingLayout = {
     0: { texture: '', width: 1, height: 1 }, // Empty space
     1: { texture: '/lovable-uploads/chyna_wall.png', width: 1, height: 1 }, // Wall
     2: { texture: '/lovable-uploads/chyna_roof.png', width: 1, height: 1 }, // Roof
-    3: { texture: '/lovable-uploads/chyna_door.png', width: 1, height: 1 } // Door
+    3: { texture: '/lovable-uploads/chyna_door.png', width: 1, height: 2 }  // Door (taller)
   }
 };

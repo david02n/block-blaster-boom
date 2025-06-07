@@ -1,4 +1,11 @@
 import { Events, Engine, Body, World, Bodies } from 'matter-js';
+import { audioManager } from './audioUtils';
+import { toast } from 'sonner';
+
+interface CharacterBody extends Body {
+  hitCount?: number;
+  explosionTimer?: number;
+}
 
 export const setupCollisionDetection = (
   engine: Engine,
@@ -6,10 +13,88 @@ export const setupCollisionDetection = (
   setBlocksDestroyed: (value: React.SetStateAction<number>) => void,
   setScore: (value: React.SetStateAction<number>) => void
 ) => {
+  // Function to create explosion particles
+  const createExplosionParticles = (x: number, y: number) => {
+    const particles: Body[] = [];
+    const colors = ['#FF0000', '#FF3333', '#FF6666'];
+    
+    // Create fewer, larger particles
+    for (let i = 0; i < 8; i++) { // Reduced from 20 to 8
+      const angle = (i / 8) * Math.PI * 2;
+      const speed = 2 + Math.random() * 3; // Reduced speed
+      const particle = Bodies.circle(
+        x,
+        y,
+        8, // Increased particle size
+        {
+          restitution: 0.5, // Reduced bounciness
+          friction: 0.1,
+          render: {
+            fillStyle: colors[Math.floor(Math.random() * colors.length)],
+            strokeStyle: '#000000',
+            lineWidth: 1
+          }
+        }
+      );
+      Body.setVelocity(particle, {
+        x: Math.cos(angle) * speed,
+        y: Math.sin(angle) * speed
+      });
+      particles.push(particle);
+    }
+    
+    return particles;
+  };
+
+  // Function to handle character explosion
+  const explodeCharacter = (engine: Engine, character: CharacterBody) => {
+    // Remove character body
+    World.remove(engine.world, character);
+    
+    // Create explosion particles
+    const particles = createExplosionParticles(character.position.x, character.position.y);
+    particles.forEach(particle => World.add(engine.world, particle));
+    
+
+    
+    // Show toast
+    toast('Character destroyed!', {
+      description: '3 hits to the character - Game Over!',
+      duration: 3000,
+      className: 'bg-red-500'
+    });
+  };
+
   Events.on(engine, 'collisionStart', (event) => {
     event.pairs.forEach((pair) => {
       const { bodyA, bodyB } = pair;
       
+      // Check if bomb hits a character
+      if ((bodyA.label === 'bomb' && bodyB.label === 'character') || 
+          (bodyA.label === 'character' && bodyB.label === 'bomb')) {
+        
+        const character = bodyA.label === 'character' ? bodyA : bodyB;
+        const bomb = bodyA.label === 'bomb' ? bodyA : bodyB;
+        
+        // Initialize hit count if not set
+        if (!(character as CharacterBody).hitCount) {
+          (character as CharacterBody).hitCount = 0;
+        }
+        
+        // Increment hit count
+        (character as CharacterBody).hitCount += 1;
+        
+        // Check if character should explode after 3 hits
+        if ((character as CharacterBody).hitCount >= 3) {
+          explodeCharacter(engine, character as CharacterBody);
+        } else {
+          // Show hit feedback
+          toast(`Character hit! ${3 - (character as CharacterBody).hitCount} hits remaining`, {
+            duration: 1000
+          });
+        }
+      }
+
       // Check if bomb hits a block
       if ((bodyA.label === 'bomb' && bodyB.label === 'block') || 
           (bodyA.label === 'block' && bodyB.label === 'bomb')) {
@@ -23,6 +108,9 @@ export const setupCollisionDetection = (
           
           // Increment hit count
           (block as any).hitCount = ((block as any).hitCount || 0) + 1;
+          
+          // Play bomb explosion sound
+          audioManager.playRandomSound('explosion');
           
           // Check if block should explode (increased from 4 to 8 hits for direct bomb hits)
           if ((block as any).hitCount >= 8) {

@@ -1,8 +1,18 @@
-
 import { useRef, useEffect } from 'react';
-import { Engine, Render, World, Runner, Mouse, MouseConstraint } from 'matter-js';
+import { Engine, Render, World, Runner, Mouse, MouseConstraint, Events, Body } from 'matter-js';
 import { createBuilding, createGround, createCatapult } from '../utils/gameObjects';
 import { CHINA_BUILDING } from '../utils/buildingLayouts';
+
+// Debug helper to log body info
+const logBody = (body: Matter.Body, prefix = '') => {
+  console.log(`${prefix} ${body.label || 'body'}:`, 
+    `x: ${body.position.x.toFixed(1)}`, 
+    `y: ${body.position.y.toFixed(1)}`,
+    `vx: ${body.velocity.x.toFixed(2)}`,
+    `vy: ${body.velocity.y.toFixed(2)}`,
+    `speed: ${Body.getSpeed(body).toFixed(2)}`
+  );
+};
 
 export const usePhysicsEngine = (sceneRef: React.RefObject<HTMLDivElement>) => {
   const engineRef = useRef<Engine>();
@@ -16,12 +26,28 @@ export const usePhysicsEngine = (sceneRef: React.RefObject<HTMLDivElement>) => {
     const canvasWidth = 1200;
     const canvasHeight = 600;
 
-    // Create engine
+    // Create engine with proper configuration
     const engine = Engine.create();
-    engine.world.gravity.y = 0.8;
+    
+    // Configure engine settings
+    engine.gravity.y = 0.8;
+    engine.enableSleeping = true;
+    engine.positionIterations = 6;
+    engine.velocityIterations = 4;
+    engine.constraintIterations = 2;
+    engineRef.current = engine;
     engineRef.current = engine;
 
-    // Create renderer with fixed dimensions
+    // Remove all debug event listeners
+    Events.off(engine, 'collisionStart');
+    Events.off(engine, 'beforeUpdate');
+    Events.off(engine, 'sleepStart');
+    Events.off(engine, 'sleepEnd');
+    
+    // Remove debug helper function
+    const logBody = () => {}; // Empty function to prevent errors
+
+    // Create renderer with proper configuration
     const render = Render.create({
       element: sceneRef.current,
       engine: engine,
@@ -32,12 +58,21 @@ export const usePhysicsEngine = (sceneRef: React.RefObject<HTMLDivElement>) => {
         background: 'transparent',
         showAngleIndicator: false,
         showVelocity: false,
+        showSleeping: false, // Disable sleeping visualization
+        showCollisions: false,
       },
     });
     renderRef.current = render;
+    
+    // Start rendering
+    Render.run(render);
 
-    // Create runner
+    // Create and run runner
     const runner = Runner.create();
+    runnerRef.current = runner;
+    
+    // Start the runner
+    Runner.run(runner, engine);
     runnerRef.current = runner;
 
     // Create segmented ground with gaps
@@ -48,11 +83,17 @@ export const usePhysicsEngine = (sceneRef: React.RefObject<HTMLDivElement>) => {
     World.add(engine.world, catapult);
 
     // Create building with layout
+    const groundY = canvasHeight - 35; // Ground is 35px up from bottom
+    const groundHeight = 10;
     const buildingBlocks = createBuilding(
       CHINA_BUILDING,
-      canvasWidth * 0.75, // Position building 75% across the screen
-      canvasHeight
-    ).blocks;
+      (canvasWidth * 0.75) + 25, // Position building 75% across the screen + 25px
+      groundY,
+      groundHeight
+    );
+    
+
+    
     World.add(engine.world, buildingBlocks);
 
     // Add mouse control
@@ -73,6 +114,12 @@ export const usePhysicsEngine = (sceneRef: React.RefObject<HTMLDivElement>) => {
     Render.run(render);
 
     return () => {
+      // Remove all event listeners
+      Events.off(engine, 'collisionStart');
+      Events.off(engine, 'beforeUpdate');
+      Events.off(engine, 'sleepStart');
+      Events.off(engine, 'sleepEnd');
+      
       if (renderRef.current) {
         Render.stop(renderRef.current);
       }
@@ -92,11 +139,14 @@ export const usePhysicsEngine = (sceneRef: React.RefObject<HTMLDivElement>) => {
     const groundLevel = canvasHeight - 10;
 
     // Create building with layout
+    const groundY = canvasHeight - 35; // Ground is 35px up from bottom
+    const groundHeight = 10;
     const buildingBlocks = createBuilding(
       CHINA_BUILDING,
-      canvasWidth * 0.8, // Position building 80% across the screen
-      groundLevel
-    ).blocks;
+      canvasWidth * 0.75, // Position building 75% across the screen
+      groundY,
+      groundHeight
+    );
     World.add(engineRef.current.world, buildingBlocks);
   };
 

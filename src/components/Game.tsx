@@ -5,39 +5,33 @@ import { usePhysicsEngine } from '../hooks/usePhysicsEngine';
 import { setupCollisionDetection } from '../utils/collisionHandler';
 import { fireBomb } from '../utils/bombUtils';
 import { toast } from 'sonner';
-import { Engine, World, Bodies, Body } from 'matter-js';
 import { audioManager } from '../utils/audioUtils';
+import { World } from 'matter-js';
 
 export const Game = () => {
   const sceneRef = useRef<HTMLDivElement>(null);
+  const audioManagerRef = useRef(audioManager);
   const gameState = useGameState();
   const { engineRef, renderRef, recreateBuildings, removeBodiesExceptStatic } = usePhysicsEngine(sceneRef);
 
-  // Load sounds when component mounts
+  // Initialize sounds and physics
   useEffect(() => {
-    const loadSounds = async () => {
+    const initializeGame = async () => {
       try {
-        // Initialize audio context
-        await audioManager.initAudioContext();
-        
-        // Load all sound files
         await audioManager.loadSoundsFromDirectory('/lovable-uploads/catapult-sounds/');
         await audioManager.loadSoundsFromDirectory('/lovable-uploads/explosion-sounds/');
-        
-        console.log('All sounds loaded successfully');
+        console.log('Game initialized successfully');
       } catch (error) {
-        console.error('Error loading sounds:', error);
+        console.error('Error initializing game:', error);
       }
     };
 
-    loadSounds();
+    initializeGame();
   }, []);
 
-  // Setup collision detection when engine is ready
+  // Setup collision detection
   useEffect(() => {
-    if (!engineRef.current) return;
-
-    setupCollisionDetection(
+    engineRef.current && setupCollisionDetection(
       engineRef.current,
       gameState.destroyedBlocksRef,
       gameState.setBlocksDestroyed,
@@ -47,7 +41,6 @@ export const Game = () => {
 
   const handleFireBomb = () => {
     if (!engineRef.current) return;
-
     fireBomb(
       engineRef.current,
       renderRef,
@@ -61,36 +54,24 @@ export const Game = () => {
 
   const handleResetGame = () => {
     if (!engineRef.current) return;
-
-    // Clear all bodies except ground and catapult
     removeBodiesExceptStatic();
-
-    // Reset game state
     gameState.resetGameState();
-
-    // Recreate buildings
     recreateBuildings();
-
     toast('Game reset! Ready for destruction!');
   };
 
-  // Handle building destruction
   const handleBuildingDestruction = (e: React.MouseEvent<HTMLDivElement>) => {
-    if (!engineRef.current) return;
-
-    const rect = sceneRef.current?.getBoundingClientRect();
-    if (!rect) return;
-
+    if (!engineRef.current || !sceneRef.current) return;
+    
+    const rect = sceneRef.current.getBoundingClientRect();
     const x = e.clientX - rect.left;
     const y = e.clientY - rect.top;
 
-    // Find and remove blocks near click point
     const bodiesToRemove = engineRef.current.world.bodies.filter(body => {
       if (body.label === 'ground' || body.label === 'catapult') return false;
       const dx = x - body.position.x;
       const dy = y - body.position.y;
-      const distance = Math.sqrt(dx * dx + dy * dy);
-      return distance < 30; // 30px radius
+      return Math.hypot(dx, dy) < 30;
     });
 
     World.remove(engineRef.current.world, bodiesToRemove);

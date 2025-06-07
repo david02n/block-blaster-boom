@@ -1,5 +1,4 @@
-
-import { Bodies, Body, Constraint } from 'matter-js';
+import { Bodies, Body, Constraint, World, Engine } from 'matter-js';
 
 export const createGround = (canvasWidth: number, canvasHeight: number) => {
   // Create segmented ground with gaps - positioned 25px up from bottom
@@ -81,107 +80,104 @@ export const createBomb = (x: number, y: number) => {
   });
 };
 
-export const createBuilding = (layout: any, x: number, groundY: number) => {
-  const blocks: Body[] = [];
-  const constraints: Constraint[] = [];
+export const createBuilding = (layout: any, x: number, groundY: number, groundHeight: number) => {
   const blockSize = 25; // 25px blocks
-  const buildingCenterX = x;
-  const actualGroundLevel = groundY -90; // Base ground level
-  const verticalOffset = 25; // Additional offset for building
+  const gap = 2; // 2px gap between blocks
+  const totalBlockSize = blockSize + gap;
+  
+  // Calculate building width in pixels
+  const buildingWidth = layout.grid[0].length * totalBlockSize - gap;
+  
+  // Center the building horizontally at the specified x position
+  const buildingBaseX = x - buildingWidth / 2 + blockSize/2;
+  
+  // Calculate base Y position (top of the building)
+  const buildingBaseY = groundY - (layout.grid.length * totalBlockSize) + blockSize/2;
 
-  // Create blocks from grid, skipping cells covered by objects
+  // Create an array to hold all blocks
+  const allBlocks: Body[] = [];
+
+  // Create blocks from grid
   layout.grid.forEach((row, rowIndex) => {
     row.forEach((blockType, colIndex) => {
-      // Skip empty spaces
-      if (blockType === 0) return;
+      if (blockType === 0) return; // Skip empty spaces
 
       // Check if this cell is covered by any object
-      const isCovered = layout.objects.some(obj =>
+      const isCovered = layout.objects.some((obj: any) =>
         colIndex >= obj.x && colIndex < obj.x + obj.w &&
         rowIndex >= obj.y && rowIndex < obj.y + obj.h
       );
-
-      // Skip if this cell is covered by an object
       if (isCovered) return;
 
-      // Calculate block position relative to the bottom of the building
-      // Add small gap between blocks (2 pixels)
-      const gap = 2;
-      
-      // Calculate grid position (centered)
-      const gridX = (colIndex - layout.grid[0].length / 2) * (blockSize + gap);
-      const gridY = (layout.grid.length - rowIndex - 1) * (blockSize + gap);
-      
-      // Position relative to building center and ground
-      const blockX = buildingCenterX + gridX;
-      const blockY = actualGroundLevel - gridY + verticalOffset;
+      // Calculate block position - ensure perfect alignment
+      const blockX = buildingBaseX + (colIndex * totalBlockSize);
+      const blockY = buildingBaseY + (rowIndex * totalBlockSize);
 
-      // Create regular block
-      const block = Bodies.rectangle(blockX, blockY, blockSize, blockSize, {
-        label: 'block',
-        restitution: 0.1, // Reduced bounciness
-        friction: 1.0, // Increased friction
-        density: 1.5, // Increased density for stability
-        render: {
-          fillStyle: '#8B4513',
-          strokeStyle: '#654321',
-          lineWidth: 1,
-          sprite: {
-            texture: layout.blockTypes[blockType].texture,
-            xScale: 0.5,
-            yScale: 0.5,
-          }
-        },
-      });
-      blocks.push(block);
-    });
-  });
-
-  // Create character block as a physics body
-  layout.objects.forEach(object => {
-    if (object.type === 'character') {
-      // Calculate position for character
-      const gap = 2;
-      const gridX = (object.x - layout.grid[0].length / 2) * (blockSize + gap);
-      const gridY = (layout.grid.length - object.y - 1) * (blockSize + gap);
-      const objX = buildingCenterX + gridX;
-      const objY = actualGroundLevel - gridY + verticalOffset;
-
-      // Create character block with exact dimensions
-      const characterBlock = Bodies.rectangle(
-        objX,
-        objY,
-        blockSize * 3, // Make character block wider for stability
-        blockSize * 2, // Make character block taller
+      // Create block with adjusted physics properties for stability
+      const block = Bodies.rectangle(
+        blockX,
+        blockY,
+        blockSize - 0.5, // Slightly smaller to prevent jitter
+        blockSize - 0.5, // Slightly smaller to prevent jitter
         {
-          label: 'character',
-          restitution: 0.1,
-          friction: 1.0,
-          density: 1.5,
-          isStatic: false,
+          label: 'block',
+          restitution: 0.2,
+          friction: 0.5,
+          density: 0.005,
+          slop: 0,          // No slop for precise positioning
+          chamfer: { radius: 1 }, // Slight chamfer to prevent corner catching
           render: {
             fillStyle: '#8B4513',
             strokeStyle: '#654321',
             lineWidth: 1,
+            visible: true,
             sprite: {
-              texture: object.texture,
-              xScale: 0.5, // Half size
-              yScale: 0.5  // Half size
+              texture: layout.blockTypes[blockType]?.texture || '',
+              xScale: 0.5,
+              yScale: 0.5
             }
-          }
+          },
         }
       );
-      blocks.push(characterBlock);
+      allBlocks.push(block);
+    });
+  });
+
+  // Create character block after all other blocks
+  layout.objects.forEach((object: any) => {
+    if (object.type === 'character') {
+      // Calculate character position relative to the grid
+      const charX = buildingBaseX + (object.x * totalBlockSize) + (object.w * totalBlockSize) / 2;
+      const charY = buildingBaseY + (object.y * totalBlockSize) + (object.h * totalBlockSize) / 2;
+
+      const characterBlock = Bodies.rectangle(
+        charX,
+        charY,
+        object.w * blockSize - 4,
+        object.h * blockSize - 4, // Account for gap
+        {
+          label: 'character',
+          isStatic: false,
+          friction: 0.1,
+          restitution: 0.2,
+          render: {
+            visible: true,
+            sprite: {
+              texture: object.texture,
+              xScale: 0.5,
+              yScale: 0.5
+            }
+          },
+        }
+      );
+      allBlocks.push(characterBlock);
     }
   });
 
-  return {
-    blocks,
-    constraints
-  };
+
+
+  return allBlocks;
 };
-
-
 
 const getChineseFlagBlockColor = (row: number, col: number, width: number, height: number): string => {
   const redColor = '#DE2910';
