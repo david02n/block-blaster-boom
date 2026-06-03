@@ -109,9 +109,6 @@ export const setupCollisionDetection = (
           // Increment hit count
           (block as any).hitCount = ((block as any).hitCount || 0) + 1;
           
-          // Play bomb explosion sound
-          audioManager.playRandomSound('explosion');
-          
           // Check if block should explode (increased from 4 to 8 hits for direct bomb hits)
           if ((block as any).hitCount >= 8) {
             console.log('Block exploding after', (block as any).hitCount, 'hits');
